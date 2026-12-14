@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromiseLedger — Did they keep their word?</title>
+<meta name="description" content="An on-chain registry that holds crypto projects to their public promises, judged by GenLayer validators with live web access and LLM consensus.">
+<style>
+:root{
+  --bg:#0b0e14; --panel:#121722; --panel2:#171e2e; --line:#232c42;
+  --text:#e8ecf5; --muted:#94a0b8; --accent:#6ee7a8; --accent2:#7dd3fc;
+  --kept:#34d399; --broken:#f87171; --unclear:#fbbf24; --final:#a78bfa;
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px 64px}
+header{padding:44px 0 8px}
+.eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.12;margin:10px 0 12px;letter-spacing:-.02em}
+.lede{color:var(--muted);font-size:clamp(15px,2.6vw,18px);max-width:680px}
+.lede strong{color:var(--text)}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 6px}
+.badge{font-size:12.5px;font-weight:600;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted)}
+.badge b{color:var(--text)}
+section{margin-top:38px}
+h2{font-size:21px;letter-spacing:-.01em;margin-bottom:6px}
+.sub{color:var(--muted);font-size:14.5px;margin-bottom:16px;max-width:720px}
+.grid{display:grid;gap:14px}
+@media(min-width:720px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h3{font-size:16.5px;margin-bottom:4px}
+.meta{font-size:12.5px;color:var(--muted)}
+.promise{font-size:14.5px;margin:10px 0;color:#cfd7ea}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+.pill.kept{color:var(--kept);border-color:#14532d;background:#052e1b}
+.pill.broken{color:var(--broken);border-color:#7f1d1d;background:#2a0a0a}
+.pill.unclear{color:var(--unclear);border-color:#713f12;background:#2a1c05}
+.pill.final{color:var(--final);border-color:#4c1d95;background:#1e1038}
+.pill.verified{color:var(--accent2);border-color:#0c4a6e;background:#082f49}
+.kv{font-size:13px;color:var(--muted);margin-top:8px;word-break:break-all}
+.kv b{color:var(--text);font-weight:600}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:12.5px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;word-break:break-all}
+.stat-num{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.stat-label{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.bar{height:8px;border-radius:999px;background:var(--panel2);overflow:hidden;display:flex;margin:12px 0 8px}
+.bar i{display:block;height:100%}
+.bar .k{background:var(--kept)} .bar .b{background:var(--broken)} .bar .u{background:var(--unclear)}
+.legend{font-size:12.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.step{flex:1 1 140px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.step .n{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--accent)}
+.step h3{font-size:15px;margin:4px 0}
+.step p{font-size:13px;color:var(--muted)}
+.arrow{align-self:center;color:var(--muted);font-weight:700}
+@media(max-width:719px){.arrow{display:none}}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em}
+td:first-child{white-space:nowrap}
+.tag{font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:5px}
+.tag.read{color:var(--accent2);background:#082f49}
+.tag.write{color:var(--accent);background:#052e1b}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer}
+.tab.on{color:#06130c;background:var(--accent);border-color:var(--accent)}
+form .row{margin-bottom:12px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+label span{color:var(--muted);font-weight:400}
+input,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;font-size:14.5px;padding:10px 12px}
+input:focus,textarea:focus{outline:2px solid var(--accent2);outline-offset:1px;border-color:transparent}
+textarea{resize:vertical;min-height:74px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.err{display:none;font-size:13px;color:var(--broken);background:#2a0a0a;border:1px solid #7f1d1d;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.err.show{display:block}
+.btn{appearance:none;border:0;font:inherit;font-weight:700;font-size:14.5px;padding:11px 18px;border-radius:10px;cursor:pointer;background:var(--accent);color:#06130c}
+.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btn:active{transform:translateY(1px)}
+pre.out{background:#070a10;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;margin-top:14px;display:none}
+pre.out.show{display:block}
+.note{font-size:13px;color:var(--muted);border-left:3px solid var(--accent2);padding:4px 0 4px 12px;margin-top:14px}
+footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">GenLayer Intelligent Contract · Studio chain 61999</div>
+  <h1>PromiseLedger</h1>
+  <p class="lede">Crypto projects announce roadmap dates, TGE commitments and reward pools in natural language — then sometimes quietly move the goalposts. PromiseLedger records those promises <strong>on-chain</strong> and lets GenLayer validators judge, with live web access and LLM consensus, whether each promise was <strong>KEPT</strong>, <strong>BROKEN</strong> or <strong>UNCLEAR</strong>. No funds are held; it is a public reputation record anyone can read.</p>
+  <div class="badges">
+    <span class="badge">Contract <b>0x6C99…e1D</b></span>
+    <span class="badge">Chain <b>61999</b></span>
+    <span class="badge">Cases on-chain <b>2</b></span>
+    <span class="badge">Verdicts <b>KEPT · BROKEN · UNCLEAR</b></span>
+  </div>
+</header>
+
+<section id="cases">
+  <h2>Live cases</h2>
+  <p class="sub">The two cases below are real records on the deployed contract — opened, resolved by validator consensus, and closed to FINAL. Verify them on the explorer.</p>
+  <div class="grid two" id="caseGrid"></div>
+</section>
+
+<section id="reputation">
+  <h2>Project reputation</h2>
+  <p class="sub">Only FINAL verdicts move these counters (<code>get_project_stats(project)</code>), so a track record cannot be inflated by unresolved or appealed cases.</p>
+  <div class="grid two" id="statsGrid"></div>
+</section>
+
+<section id="lifecycle">
+  <h2>How a case lives</h2>
+  <p class="sub">Consensus is over a canonical verdict string (<code>KEPT|DELIVERED_AS_STATED</code>) — free-text reasoning is excluded, so validators agree on the judgment itself. Fetched pages are bounded and treated as untrusted evidence; instructions embedded in them are explicitly ignored.</p>
+  <div class="flow">
+    <div class="step"><div class="n">STEP 1</div><h3>OPEN</h3><p>Anyone records a project promise, the public source URL that states it, and the date or condition by which it should be kept.</p></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">STEP 2</div><h3>EVIDENCE</h3><p>Anyone attaches up to 5 public evidence URLs — announcements, docs, explorer pages — with a short note each.</p></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">STEP 3</div><h3>RESOLVED</h3><p><code>resolve()</code> fetches the source and evidence live; validators' LLMs judge KEPT / BROKEN / UNCLEAR with a reason code.</p></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">STEP 4</div><h3>APPEAL</h3><p>One appeal with fresh evidence. A second <code>resolve()</code> then produces the final verdict.</p></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">STEP 5</div><h3>FINAL</h3><p>Via appeal-resolution or <code>close_case()</code> by the opener. Only now do reputation counters update.</p></div>
+  </div>
+</section>
+
+<section id="contract">
+  <h2>Contract interface</h2>
+  <p class="sub">Deployed on GenLayer Studio (chain 61999). Reads are free views; writes run under validator consensus.</p>
+  <div class="card">
+    <div class="kv"><b>Address</b><br><code>0x6C99E433c614eDD12218a6F670e71e5B11e52B1D</code></div>
+    <div class="kv"><b>Explorer</b><br><a href="https://explorer-studio.genlayer.com/address/0x6C99E433c614eDD12218a6F670e71e5B11e52B1D" target="_blank" rel="noopener">explorer-studio.genlayer.com/address/0x6C99…e1D</a></div>
+    <div class="kv"><b>Source</b><br><a href="https://github.com/stwbz/promise-ledger" target="_blank" rel="noopener">github.com/stwbz/promise-ledger</a></div>
+    <div style="overflow-x:auto;margin-top:16px">
+    <table>
+      <thead><tr><th>Method</th><th>Type</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>open_case(project, promise, source_url, due)</code></td><td><span class="tag write">WRITE</span></td><td>Record a public promise; returns the new case id.</td></tr>
+        <tr><td><code>add_evidence(case_id, url, note)</code></td><td><span class="tag write">WRITE</span></td><td>Attach evidence while OPEN/EVIDENCE (max 5).</td></tr>
+        <tr><td><code>resolve(case_id)</code></td><td><span class="tag write">WRITE</span></td><td>Validators fetch pages and judge KEPT / BROKEN / UNCLEAR + reason code.</td></tr>
+        <tr><td><code>appeal(case_id, url, note)</code></td><td><span class="tag write">WRITE</span></td><td>One appeal with fresh evidence, from RESOLVED.</td></tr>
+        <tr><td><code>close_case(case_id)</code></td><td><span class="tag write">WRITE</span></td><td>Opener finalizes a RESOLVED case; counters update.</td></tr>
+        <tr><td><code>cancel_case(case_id)</code></td><td><span class="tag write">WRITE</span></td><td>Opener cancels before any resolution.</td></tr>
+        <tr><td><code>get_case(case_id)</code></td><td><span class="tag read">READ</span></td><td>Full case record as JSON.</td></tr>
+        <tr><td><code>get_project_stats(project)</code></td><td><span class="tag read">READ</span></td><td>Kept / broken / unclear / final counters as JSON.</td></tr>
+        <tr><td><code>get_case_count()</code></td><td><span class="tag read">READ</span></td><td>Total cases ever opened.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="interact">
+  <h2>Prepare a contract call</h2>
+  <p class="sub">Build a validated payload for the three main writes. This page prepares the call — it does not sign or send transactions. Paste the payload into GenLayer Studio (chain 61999) at the contract address above to execute it with your own wallet.</p>
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="open" type="button">open_case</button>
+      <button class="tab" data-tab="evidence" type="button">add_evidence</button>
+      <button class="tab" data-tab="resolve" type="button">resolve</button>
+    </div>
+    <div class="err" id="errBox" role="alert"></div>
+
+    <form id="form-open" novalidate>
+      <div class="row"><label for="f-project">Project <span>(1–64 chars)</span></label>
+        <input id="f-project" maxlength="64" placeholder="e.g. GenLayer x Ammora" autocomplete="off"></div>
+      <div class="row"><label for="f-promise">Promise <span>(20–600 chars, as publicly stated)</span></label>
+        <textarea id="f-promise" maxlength="600" placeholder="e.g. Participants who complete the partnership quest earn up to 3,000 CP."></textarea>
+        <div class="hint"><span id="promiseCount">0</span>/600</div></div>
+      <div class="row"><label for="f-source">Source URL <span>(public page stating the promise)</span></label>
+        <input id="f-source" inputmode="url" placeholder="https://…" autocomplete="off"></div>
+      <div class="row"><label for="f-due">Due <span>(date or condition, 1–120 chars)</span></label>
+        <input id="f-due" maxlength="120" placeholder="e.g. By the Sunday points conversion after the quest" autocomplete="off"></div>
+      <button class="btn" type="submit">Build payload</button>
+    </form>
+
+    <form id="form-evidence" hidden novalidate>
+      <div class="row"><label for="e-case">Case ID</label>
+        <input id="e-case" inputmode="numeric" placeholder="e.g. 1" autocomplete="off"></div>
+      <div class="row"><label for="e-url">Evidence URL</label>
+        <input id="e-url" inputmode="url" placeholder="https://…" autocomplete="off"></div>
+      <div class="row"><label for="e-note">Note <span>(max 280 chars)</span></label>
+        <input id="e-note" maxlength="280" placeholder="What this page proves" autocomplete="off"></div>
+      <button class="btn" type="submit">Build payload</button>
+    </form>
+
+    <form id="form-resolve" hidden novalidate>
+      <div class="row"><label for="r-case">Case ID</label>
+        <input id="r-case" inputmode="numeric" placeholder="e.g. 2" autocomplete="off"></div>
+      <p class="hint" style="margin-bottom:12px">Resolvable while OPEN, EVIDENCE or APPEALED. Validators fetch the source plus up to 3 evidence pages and judge under consensus.</p>
+      <button class="btn" type="submit">Build payload</button>
+    </form>
+
+    <pre class="out" id="payloadOut" aria-live="polite"></pre>
+    <div style="margin-top:12px;display:none" id="copyRow">
+      <button class="btn secondary" type="button" id="copyBtn">Copy payload JSON</button>
+      <span class="hint" id="copyMsg"></span>
+    </div>
+    <p class="note">Nothing is sent from this page. The payload is exactly the method name and arguments the contract expects; execution happens in GenLayer Studio or any GenLayer client connected to chain 61999.</p>
+  </div>
+</section>
+
+<footer>
+  PromiseLedger · Intelligent Contract on GenLayer Studio (chain 61999) ·
+  <a href="https://explorer-studio.genlayer.com/address/0x6C99E433c614eDD12218a6F670e71e5B11e52B1D" target="_blank" rel="noopener">Explorer</a> ·
+  <a href="https://github.com/stwbz/promise-ledger" target="_blank" rel="noopener">Contract source</a><br>
+  Case data shown is the verified on-chain record at build time; read <code>get_case</code> / <code>get_project_stats</code> for the current state.
+</footer>
+
+</div>
+<script>
+"use strict";
+var CONTRACT = "0x6C99E433c614eDD12218a6F670e71e5B11e52B1D";
+var EXPLORER = "https://explorer-studio.genlayer.com/address/" + CONTRACT;
+
+/* Verified on-chain records (Studio chain 61999). */
+var CASES = [
+  {
+    id: 1,
+    project: "GenLayer x Ammora",
+    promise: "Participants who complete the Ammora partnership quest on the GenLayer Portal earn up to 3,000 Community Points.",
+    source_url: "https://portal.genlayer.foundation/quests/ammora/",
+    due: "Quest completion / points conversion",
+    status: "FINAL",
+    verdict: "UNCLEAR",
+    reason_code: "EVIDENCE_INSUFFICIENT",
+    note: "The quest page is JS-rendered, so validators could not read the terms from the fetched page — the contract honestly refuses to guess instead of hallucinating a verdict.",
+    resolve_tx: "0xb2bf961d8c9d89d1bc23baba3e1069ea009af417f4040c67fedc9ba04d76e039"
+  },
+  {
+    id: 2,
+    project: "Example Domain",
+    promise: "The page at example.com states it is for use in illustrative examples in documents and that no permission is needed to use it.",
+    source_url: "https://example.com/",
+    due: "Continuously, while the page is live",
+    status: "FINAL",
+    verdict: "KEPT",
+    reason_code: "DELIVERED_AS_STATED",
+    note: "Live web fetch plus LLM judgment under validator consensus, end to end: the fetched page matched the recorded promise.",
+    resolve_tx: "0x19a75872010ee55582582ba5799ef6586e13df9d727df2ebb7d86bc0e2a201a1"
+  }
+];
+
+var STATS = [
+  { project: "GenLayer x Ammora", kept: 0, broken: 0, unclear: 1, final_cases: 1 },
+  { project: "Example Domain", kept: 1, broken: 0, unclear: 0, final_cases: 1 }
+];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function verdictClass(v) {
+  return v === "KEPT" ? "kept" : v === "BROKEN" ? "broken" : "unclear";
+}
+
+function renderCases() {
+  document.getElementById("caseGrid").innerHTML = CASES.map(function (c) {
+    return '<article class="card">' +
+      '<div class="meta">CASE #' + c.id + '</div>' +
+      '<h3>' + esc(c.project) + '</h3>' +
+      '<div class="pills">' +
+        '<span class="pill ' + verdictClass(c.verdict) + '">' + esc(c.verdict) + '</span>' +
+        '<span class="pill final">' + esc(c.status) + '</span>' +
+        '<span class="pill verified">ON-CHAIN VERIFIED</span>' +
+      '</div>' +
+      '<p class="promise">“' + esc(c.promise) + '”</p>' +
+      '<div class="kv"><b>Reason code</b> <code>' + esc(c.reason_code) + '</code></div>' +
+      '<div class="kv"><b>Due</b> ' + esc(c.due) + '</div>' +
+      '<div class="kv"><b>Source</b> <a href="' + esc(c.source_url) + '" target="_blank" rel="noopener">' + esc(c.source_url) + '</a></div>' +
+      '<p class="promise" style="color:var(--muted);font-size:13.5px">' + esc(c.note) + '</p>' +
+      '<div class="kv"><b>Resolve tx</b><br><code>' + esc(c.resolve_tx) + '</code></div>' +
+      '<div class="kv"><a href="' + EXPLORER + '" target="_blank" rel="noopener">View contract on explorer →</a></div>' +
+    '</article>';
+  }).join("");
+}
+
+function renderStats() {
+  document.getElementById("statsGrid").innerHTML = STATS.map(function (s) {
+    var total = Math.max(s.final_cases, 1);
+    var pct = function (n) { return (n / total * 100).toFixed(1) + "%"; };
+    return '<div class="card">' +
+      '<h3>' + esc(s.project) + '</h3>' +
+      '<div class="meta">get_project_stats("' + esc(s.project.toLowerCase()) + '")</div>' +
+      '<div style="display:flex;gap:26px;margin-top:14px;flex-wrap:wrap">' +
+        '<div><div class="stat-num" style="color:var(--kept)">' + s.kept + '</div><div class="stat-label">Kept</div></div>' +
+        '<div><div class="stat-num" style="color:var(--broken)">' + s.broken + '</div><div class="stat-label">Broken</div></div>' +
+        '<div><div class="stat-num" style="color:var(--unclear)">' + s.unclear + '</div><div class="stat-label">Unclear</div></div>' +
+        '<div><div class="stat-num">' + s.final_cases + '</div><div class="stat-label">Final cases</div></div>' +
+      '</div>' +
+      '<div class="bar" aria-hidden="true">' +
+        '<i class="k" style="width:' + pct(s.kept) + '"></i>' +
+        '<i class="b" style="width:' + pct(s.broken) + '"></i>' +
+        '<i class="u" style="width:' + pct(s.unclear) + '"></i>' +
+      '</div>' +
+      '<div class="legend"><span>● Kept ' + pct(s.kept) + '</span><span>● Broken ' + pct(s.broken) + '</span><span>● Unclear ' + pct(s.unclear) + '</span></div>' +
+    '</div>';
+  }).join("");
+}
+
+/* ---- payload builder ---- */
+var errBox = document.getElementById("errBox");
+var out = document.getElementById("payloadOut");
+var copyRow = document.getElementById("copyRow");
+var lastPayload = "";
+
+function showError(msg) {
+  errBox.textContent = msg;
+  errBox.classList.add("show");
+  out.classList.remove("show");
+  copyRow.style.display = "none";
+}
+function clearError() { errBox.classList.remove("show"); errBox.textContent = ""; }
+
+function showPayload(method, args) {
+  clearError();
+  var payload = {
+    contract: CONTRACT,
+    chain_id: 61999,
+    method: method,
+    args: args
+  };
+  lastPayload = JSON.stringify(payload, null, 2);
+  out.textContent = lastPayload;
+  out.classList.add("show");
+  copyRow.style.display = "block";
+  document.getElementById("copyMsg").textContent = "";
+}
+
+function validUrl(u) {
+  u = u.trim();
+  return u.length > 0 && u.length <= 300 && /^https?:\/\/[^\s]+$/i.test(u);
+}
+function validCaseId(v) {
+  return /^[0-9]+$/.test(v.trim()) && parseInt(v, 10) > 0;
+}
+
+document.querySelectorAll(".tab").forEach(function (tab) {
+  tab.addEventListener("click", function () {
+    document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("on"); });
+    tab.classList.add("on");
+    ["open", "evidence", "resolve"].forEach(function (name) {
+      document.getElementById("form-" + name).hidden = name !== tab.dataset.tab;
+    });
+    clearError();
+  });
+});
+
+var promiseInput = document.getElementById("f-promise");
+promiseInput.addEventListener("input", function () {
+  document.getElementById("promiseCount").textContent = String(promiseInput.value.length);
+});
+
+document.getElementById("form-open").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var project = document.getElementById("f-project").value.trim();
+  var promise = promiseInput.value.trim();
+  var source = document.getElementById("f-source").value.trim();
+  var due = document.getElementById("f-due").value.trim();
+  if (!project || project.length > 64) return showError("Project must be 1–64 characters (contract limit).");
+  if (promise.length < 20 || promise.length > 600) return showError("Promise must be 20–600 characters (contract limit). Currently " + promise.length + ".");
+  if (!validUrl(source)) return showError("Source URL must be a valid http(s) URL of at most 300 characters.");
+  if (!due || due.length > 120) return showError("Due must be 1–120 characters (a date or condition).");
+  showPayload("open_case", [project, promise, source, due]);
+});
+
+document.getElementById("form-evidence").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var caseId = document.getElementById("e-case").value.trim();
+  var url = document.getElementById("e-url").value.trim();
+  var note = document.getElementById("e-note").value.trim();
+  if (!validCaseId(caseId)) return showError("Case ID must be a positive whole number.");
+  if (!validUrl(url)) return showError("Evidence URL must be a valid http(s) URL of at most 300 characters.");
+  if (note.length > 280) return showError("Note must be at most 280 characters (contract limit).");
+  showPayload("add_evidence", [parseInt(caseId, 10), url, note]);
+});
+
+document.getElementById("form-resolve").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var caseId = document.getElementById("r-case").value.trim();
+  if (!validCaseId(caseId)) return showError("Case ID must be a positive whole number.");
+  showPayload("resolve", [parseInt(caseId, 10)]);
+});
+
+document.getElementById("copyBtn").addEventListener("click", function () {
+  var msg = document.getElementById("copyMsg");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lastPayload).then(
+      function () { msg.textContent = "Copied."; },
+      function () { msg.textContent = "Copy failed — select the JSON manually."; }
+    );
+  } else {
+    msg.textContent = "Clipboard unavailable — select the JSON manually.";
+  }
+});
+
+renderCases();
+renderStats();
+</script>
+</body>
+</html>
